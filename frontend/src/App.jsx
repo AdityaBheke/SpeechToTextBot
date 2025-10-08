@@ -1,7 +1,7 @@
 
 import { useState } from 'react';
 import './App.css';
-import AiAssistant from './pages/AiAssistantLive';
+import AiAssistant from './pages/AiAssistantLiveAnimated';
 
 function App() {
   const [isHidden, setIsHidden] = useState(true);

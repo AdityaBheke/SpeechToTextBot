@@ -64,7 +64,7 @@ app.get("/stream-response", async (req, res) => {
 
   // Handle client disconnects
   req.on("close", () => {
-    console.log("Client disconnected.");
+    // console.log("Client disconnected.");
     res.end();
   });
 

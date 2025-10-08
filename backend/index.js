@@ -48,37 +48,46 @@ app.post('/api/transcribe', async(req, res, next) => {
 });
 
 const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_AI_API_KEY, // store securely
+  apiKey: process.env.GEMINI_AI_API_KEY,
 });
 
 app.get("/stream-response", async (req, res) => {
-  const prompt = req.query.prompt || "Tell me about Modelcam technologies in short";
+  const prompt = req.query.prompt || "Hello world";
 
   // SSE headers
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
+  res.setHeader("Access-Control-Allow-Origin", "*"); // <-- add CORS
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.flushHeaders(); // flush headers immediately
+
+  // Handle client disconnects
+  req.on("close", () => {
+    console.log("Client disconnected.");
+    res.end();
+  });
 
   try {
-    // Use SDK streaming method
     const response = await ai.models.generateContentStream({
       model: "gemini-2.5-flash",
-      contents: prompt,
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
     });
 
     for await (const chunk of response) {
-      // Send each chunk to frontend
-      res.write(`data: ${chunk.text}\n\n`);
+      res.write(`data: ${chunk.text}\n\n`); // send each chunk
     }
 
-    res.write(`event: done\ndata: end\n\n`);
+    // Send final done signal
+    res.write(`data: [DONE]\n\n`);
     res.end();
   } catch (err) {
     console.error("Streaming error:", err);
-    res.write(`event: error\ndata: ${err.message}\n\n`);
+    res.write(`data: [ERROR] ${err.message}\n\n`);
     res.end();
   }
 });
+
 
 // 404 handler
 app.use((req, res) => {

@@ -63,6 +63,7 @@ function AiAssistant({ isHidden }) {
     setIsListening(true);
     isListeningRef.current = true;
     handleListening();
+    scrollToBottom()
   };
 
   const stopConversation = () => {

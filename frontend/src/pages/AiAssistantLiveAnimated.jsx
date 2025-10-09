@@ -11,7 +11,7 @@ function AiAssistant({ isHidden }) {
     { sender: "bot", content: "Hi I am your assistant by **Modelcam technologies!**" },
   ]);
   const [userSpeaking, setUserSpeaking] = useState(false);
-  const [botThinking, setBotThinking] = useState(false); // 🔹 New state for bot thinking
+  const [botThinking, setBotThinking] = useState(false);
   const [botSpeaking, setBotSpeaking] = useState(false);
   const chatBoxRef = useRef(null);
   const recognitionRef = useRef(null);
@@ -19,6 +19,7 @@ function AiAssistant({ isHidden }) {
   const recognitionRunningRef = useRef(false);
   const utteranceRef = useRef(null);
   const eventSourceRef = useRef(null);
+  const maleVoiceRef = useRef(null); // 🔹 Added: store selected male voice
 
   const backendURL = import.meta.env.VITE_BACKEND_URL;
 
@@ -28,7 +29,7 @@ function AiAssistant({ isHidden }) {
   };
 
   // ------------------ Effects ------------------
-  useEffect(scrollToBottom, [conversation]);
+  useEffect(scrollToBottom, [conversation, userSpeaking]);
 
   useEffect(() => {
     if (!("webkitSpeechRecognition" in window)) {
@@ -43,19 +44,54 @@ function AiAssistant({ isHidden }) {
     recognitionRef.current = recognition;
   }, []);
 
+  // 🔹 NEW EFFECT: Load and select male voice correctly
+  useEffect(() => {
+    const loadVoices = () => {
+      const voices = window.speechSynthesis.getVoices();
+      voices.map((voice)=>{
+        console.log("Voice", voice.lang,"==", voice.name);
+        
+      })
+      
+      if (voices.length > 0) {
+        maleVoiceRef.current = voices.find(
+          (voice) =>
+            voice.lang.includes("en") &&
+            (voice.name.toLowerCase().includes("male") ||
+              voice.name.toLowerCase().includes("david") ||
+              voice.name.toLowerCase().includes("daniel") ||
+              voice.name.toLowerCase().includes("alex") ||
+              voice.name.toLowerCase().includes("google uk english male"))
+        );
+        console.log("✅ Male voice selected:", maleVoiceRef.current?.name);
+      }
+    };
+
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    loadVoices(); // Try immediately too
+  }, []); // Runs once
+
+  // ------------------ Greeting & Start ------------------
   useEffect(() => {
     if (isHidden) {
       stopConversation();
       return;
     }
+
     setConversation([{ sender: "bot", content: "Hi I am your assistant by **Modelcam technologies!**" }]);
+
     utteranceRef.current = new SpeechSynthesisUtterance(
       "Hi I am your assistant by Modelcam technologies"
     );
-    utteranceRef.current.onend = ()=>{
-      setBotSpeaking(false)
+
+    // 🔹 UPDATED: Use preloaded male voice from ref
+    if (maleVoiceRef.current) utteranceRef.current.voice = maleVoiceRef.current;
+
+    utteranceRef.current.onend = () => {
+      setBotSpeaking(false);
       startConversation();
     };
+
     setBotSpeaking(true);
     window.speechSynthesis.speak(utteranceRef.current);
   }, [isHidden]);
@@ -77,8 +113,8 @@ function AiAssistant({ isHidden }) {
   const stopConversation = () => {
     setIsListening(false);
     setUserSpeaking(false);
-    setBotThinking(false); // 🔹 Reset bot thinking
-    setBotSpeaking(false)
+    setBotThinking(false);
+    setBotSpeaking(false);
     isListeningRef.current = false;
 
     recognitionRef.current?.stop();
@@ -133,15 +169,12 @@ function AiAssistant({ isHidden }) {
   const handleSendMessage = (text) => {
     if (!text) return;
 
-    // Add user message
     setConversation((prev) => [...prev, { sender: "user", content: text }]);
 
-    // Add empty bot message and get its index
     setConversation((prev) => {
       const botIndex = prev.length;
       const updated = [...prev, { sender: "bot", content: "" }];
-
-      setBotThinking(true); // 🔹 Bot is thinking
+      setBotThinking(true);
 
       if (eventSourceRef.current) eventSourceRef.current.close();
 
@@ -153,10 +186,13 @@ function AiAssistant({ isHidden }) {
         if (event.data === "[DONE]") {
           eventSource.close();
           eventSourceRef.current = null;
-          setBotThinking(false); // 🔹 Bot finished thinking
+          setBotThinking(false);
 
           if (isListeningRef.current && streamedText.trim()) {
             utteranceRef.current = new SpeechSynthesisUtterance(streamedText);
+            // 🔹 Use preloaded male voice here too
+            if (maleVoiceRef.current) utteranceRef.current.voice = maleVoiceRef.current;
+
             setBotSpeaking(true);
             utteranceRef.current.onend = () => {
               setBotSpeaking(false);
@@ -181,7 +217,7 @@ function AiAssistant({ isHidden }) {
         console.error("Stream error:", err);
         eventSource.close();
         eventSourceRef.current = null;
-        setBotThinking(false); // 🔹 Bot stopped thinking on error
+        setBotThinking(false);
         setConversation((prev) => [...prev, { sender: "bot", content: "Error receiving streamed response." }]);
       };
 
@@ -193,7 +229,7 @@ function AiAssistant({ isHidden }) {
   return (
     <div className={`assistant ${isHidden ? "hide" : ""}`}>
       <div className="avatar-container">
-        <Avatar botSpeaking={botSpeaking}/>
+        <Avatar botSpeaking={botSpeaking} />
       </div>
       <h3 className="page-head">How can I help you?</h3>
 
